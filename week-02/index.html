@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>용어 퀴즈</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --text: #1d2433; --muted: #6b7385;
+    --line: #dde2ec; --main: #4f5bd5; --main-soft: #e8eafc;
+    --good: #1f9d55; --good-soft: #e3f6ea; --bad: #d64545; --bad-soft: #fde8e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .part-btn {
+    display: block; width: 100%; text-align: left; margin-bottom: 12px;
+    padding: 16px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); font: inherit; cursor: pointer;
+  }
+  .part-btn:hover { border-color: var(--main); background: var(--main-soft); }
+  .part-btn b { display: block; font-size: 1.05rem; }
+  .part-btn span { color: var(--muted); font-size: .9rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: .9rem; color: var(--muted); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin-bottom: 16px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--main); transition: width .2s; }
+  .tags { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tag { font-size: .8rem; padding: 2px 10px; border-radius: 999px; background: var(--main-soft); color: var(--main); }
+  .tag.star { background: #fff4d6; color: #a06a00; }
+  .q { font-size: 1.15rem; font-weight: 600; margin: 0 0 16px; }
+  .opt {
+    display: block; width: 100%; text-align: left; margin-bottom: 8px;
+    padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); font: inherit; color: inherit; cursor: pointer;
+  }
+  .opt:hover:not(:disabled) { border-color: var(--main); }
+  .opt.picked { border-color: var(--main); background: var(--main-soft); }
+  .opt.right { border-color: var(--good); background: var(--good-soft); }
+  .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .opt:disabled { cursor: default; }
+  .ox { display: flex; gap: 12px; }
+  .ox .opt { text-align: center; font-size: 2rem; font-weight: 700; padding: 18px; }
+  .seq { min-height: 44px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 12px; font-weight: 600; }
+  .seq.empty { color: var(--muted); font-weight: 400; }
+  .match-row { margin-bottom: 12px; }
+  .match-row .term { font-weight: 600; margin-bottom: 6px; }
+  .match-row .choices { display: flex; gap: 6px; }
+  .match-row .opt { text-align: center; margin: 0; padding: 8px 0; }
+  .descs { background: var(--bg); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: .95rem; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn {
+    flex: 1; padding: 12px; border-radius: 10px; border: none; font: inherit; font-weight: 600;
+    background: var(--main); color: #fff; cursor: pointer;
+  }
+  .btn.ghost { background: var(--card); color: var(--main); border: 1px solid var(--main); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .result { margin-top: 14px; padding: 14px; border-radius: 10px; }
+  .result.good { background: var(--good-soft); }
+  .result.bad { background: var(--bad-soft); }
+  .result b { display: block; margin-bottom: 4px; }
+  .score { font-size: 3rem; font-weight: 800; text-align: center; margin: 8px 0; color: var(--main); }
+  .center { text-align: center; }
+  .missed { margin-top: 16px; font-size: .95rem; }
+  .missed li { margin-bottom: 4px; }
+  /* 3D 달리기 게임 */
+  #game { position: relative; }
+  .hud {
+    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-weight: 700; margin-bottom: 6px;
+  }
+  .nextbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .nextbar > div { height: 100%; background: #ffb703; }
+  #stage {
+    position: relative; height: min(68vh, 520px); border-radius: 16px; overflow: hidden;
+    background: #9fd8ff; touch-action: none;
+  }
+  #stage canvas { display: block; }
+  #stage.hit { animation: hitflash .4s; }
+  @keyframes hitflash { 0%,100% { box-shadow: none; } 30% { box-shadow: inset 0 0 0 8px #d64545; } }
+  #gameMsg {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 3rem; font-weight: 800; color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,.4);
+    pointer-events: none; text-align: center; padding: 16px;
+  }
+  .pad { display: flex; gap: 8px; margin-top: 10px; }
+  .help { color: var(--muted); font-size: .85rem; text-align: center; margin: 8px 0 0; }
+  /* 화면 위쪽에 뜨는 퀴즈 */
+  #quiz.overlay {
+    position: absolute; top: 8px; left: 8px; right: 8px; z-index: 5;
+    max-height: 52%; overflow: auto; padding: 12px 14px; font-size: .9rem;
+    background: rgba(255,255,255,.94); box-shadow: 0 6px 24px rgba(0,0,0,.2);
+  }
+  #quiz .q { font-size: 1rem; margin-bottom: 8px; }
+  #quiz .top, #quiz .tags { margin-bottom: 4px; }
+  #quiz .bar { margin-bottom: 8px; }
+  #quiz .result { margin-top: 8px; padding: 10px; }
+  .info { font-size: .82rem; color: var(--muted); margin-bottom: 6px; }
+  .info div { margin-bottom: 2px; }
+  .lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .lane-chip {
+    border-radius: 8px; padding: 6px; font-size: .8rem; line-height: 1.35;
+    background: #fff; border: 2px solid; border-top-width: 6px; word-break: keep-all;
+  }
+  .lane-chip b { display: block; font-size: 1rem; }
+  .lane-chip.wide { grid-column: span 2; text-align: center; font-size: 1.4rem; font-weight: 800; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>용어 퀴즈</h1>
+  <p class="sub">달리면서 장애물을 피하고, 일정 거리마다 나오는 용어 퀴즈를 풀어요.</p>
+
+  <!-- 1. Part 고르기 -->
+  <div id="start" class="card">
+    <p class="q">풀 Part 를 골라 주세요</p>
+    <div id="partList"></div>
+  </div>
+
+  <!-- 2. 달리기 게임 + 퀴즈 -->
+  <div id="game" class="hidden">
+    <div class="hud">
+      <span id="hearts"></span>
+      <span id="hudDist">🏃 0m</span>
+      <span id="hudCoins">🪙 0</span>
+      <span id="hudQuiz"></span>
+    </div>
+    <div class="nextbar" title="다음 퀴즈까지"><div id="nextFill"></div></div>
+    <div id="stage">
+      <div id="gameMsg"></div>
+      <div id="quiz" class="card overlay hidden">
+        <div class="top"><span id="partName"></span><span id="count"></span></div>
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="tags"><span class="tag" id="typeTag"></span><span class="tag star" id="levelTag"></span></div>
+        <p class="q" id="question"></p>
+        <div id="answerArea"></div>
+        <div id="result" class="result hidden"></div>
+      </div>
+    </div>
+    <div class="pad">
+      <button class="btn ghost" data-act="left">◀</button>
+      <button class="btn ghost" data-act="jump">▲ 점프</button>
+      <button class="btn ghost" data-act="right">▶</button>
+    </div>
+    <p class="help">← → (A D) 줄 바꾸기 · ↑ 또는 스페이스 점프 · 휴대폰은 화면을 밀거나 아래 버튼<br>퀴즈가 뜨면 정답이 적힌 줄로 달려가요!</p>
+  </div>
+
+  <!-- 3. 점수 -->
+  <div id="end" class="card hidden center">
+    <p class="q" id="endPart"></p>
+    <div class="score" id="score"></div>
+    <p id="endMsg"></p>
+    <div class="missed" id="missed"></div>
+    <div class="row">
+      <button class="btn" id="retryBtn">다시 풀기</button>
+      <button class="btn ghost" id="homeBtn">Part 다시 고르기</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// 유형: mc 4지선다 · ox OX · blank 빈칸 · order 순서 · match 짝 맞히기 · sit 상황 · fix 부탁 고치기
+// 정답(a): mc/blank/sit/fix 는 보기 번호(1~4), ox 는 'O'/'X', order 는 'ACBD', match 는 '나가라다'(1~4 순서)
+const PARTS = [
+  { name: "Part 1 · Git · GitHub · Pages", qs: [
+    { n:1, t:"mc", d:1, q:"고칠 때마다 저장 지점을 찍어 두는, 파일의 세이브 포인트 같은 프로그램은?", o:["Python","Orca","Git","Node.js"], a:3, e:"Git 은 저장 지점을 찍어 두고, 망가지면 잘 되던 지점으로 돌아가게 해 줍니다." },
+    { n:2, t:"blank", d:1, q:"Git 이 지켜보는 폴더를 (    )(이)라고 합니다.", o:["저장소","휴지통","바탕화면","토큰"], a:1, e:"저장소는 영어로 repository, 줄여서 repo 라고 합니다." },
+    { n:3, t:"ox", d:2, q:"저장소 안에 숨어 있는 .git 폴더가 Git 의 기록장이다.", a:"O", e:"저장 지점(커밋)이 모두 .git 폴더 안에 기록됩니다." },
+    { n:4, t:"mc", d:1, q:"바뀐 것을 묶어 저장 지점 하나로 남기는 일은?", o:["클론","풀","푸시","커밋"], a:4, e:"\"커밋해 줘\" 하면 쌓인 변경을 묶어 기록장에 점 하나로 남깁니다." },
+    { n:5, t:"mc", d:2, q:"커밋 메시지(이름표)로 가장 좋은 것은?", o:["ㅇㅇ","점수 표시 추가","1","수정"], a:2, e:"무엇을 바꿨는지 한 줄로 적어야 나중에 이름표만 보고 그때를 찾습니다." },
+    { n:6, t:"ox", d:2, q:"Ctrl+S 로 저장만 해 두어도 예전 모습으로 돌아갈 수 있는 점이 생긴다.", a:"X", e:"저장은 지금 모습으로 덮어쓰기, 돌아갈 점은 커밋해야 남습니다." },
+    { n:7, t:"mc", d:2, q:"두 커밋을 비교했을 때 빨간색 − 줄은 무엇일까?", o:["들어온 줄","빠진 줄","그대로인 줄","오류가 난 줄"], a:2, e:"빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다." },
+    { n:8, t:"blank", d:2, q:"두 커밋의 차이, 즉 바뀐 줄을 영어로 (    )(이)라고 합니다.", o:["push","token","repo","diff"], a:4, e:"diff 는 차이(difference)를 줄인 말입니다." },
+    { n:9, t:"match", d:2, q:"용어와 설명을 짝 지어 봅니다.", terms:["로컬","원격","Git","GitHub"], descs:["인터넷에 있는 저장소","내 컴퓨터에 있는 저장소","저장소를 인터넷에 보관해 주는 사이트","내 컴퓨터에서 바뀐 것을 커밋으로 기록하는 프로그램"], a:"나가라다", e:"Git 은 프로그램, GitHub 는 보관소입니다. 같은 저장소가 로컬과 원격 두 곳에 있습니다." },
+    { n:10, t:"mc", d:1, q:"내 컴퓨터의 커밋을 GitHub 로 올려 보내는 일은?", o:["푸시","새로 고침","풀","커밋"], a:1, e:"푸시는 파일 하나가 아니라 저장 지점 묶음을 올립니다." },
+    { n:11, t:"ox", d:2, q:"커밋을 하나도 하지 않았어도 푸시하면 바뀐 파일이 GitHub 로 올라간다.", a:"X", e:"푸시는 커밋을 올리는 일이라, 커밋이 없으면 올릴 것도 없습니다." },
+    { n:12, t:"mc", d:2, q:"GitHub 에 있는 저장소를 내 컴퓨터로 처음 통째로 받아 오는 일은?", o:["풀","푸시","클론","커밋"], a:3, e:"처음 한 번은 클론, 이미 있으면 풀로 새 커밋만 받습니다." },
+    { n:13, t:"sit", d:3, q:"집 컴퓨터에 이미 저장소가 있다. 학원에서 올린 새 커밋만 받아 오고 싶을 때 하는 부탁은?", o:["\"다시 푸시해 줘\"","\"저장소를 클론해 줘\"","\"GitHub 의 새 커밋을 풀 해 줘\"","\"지금 상태를 커밋해 줘\""], a:3, e:"이미 저장소가 있으면 통째로 받지 않고 풀로 새 커밋만 받습니다." },
+    { n:14, t:"mc", d:1, q:"저장소의 HTML 을 인터넷 주소로 누구나 볼 수 있게 해 주는 무료 전시장은?", o:["GitHub Pages","커밋","컨텍스트","토큰"], a:1, e:"GitHub Pages 는 저장소의 HTML 을 인터넷 주소로 보여 줍니다." },
+    { n:15, t:"blank", d:3, q:"주소 my-id.github.io/QUEST-TRACK-2/week-02/ 에서 QUEST-TRACK-2 는 (    ) 이름입니다.", o:["GitHub 아이디","폴더","모델","저장소"], a:4, e:"my-id 는 GitHub 아이디, QUEST-TRACK-2 는 저장소, week-02 는 폴더입니다." },
+    { n:16, t:"order", d:3, q:"고친 게임을 친구가 주소로 보기까지, 일어나는 순서대로 놓아 봅니다.", items:{A:"파일 고치기",B:"푸시",C:"커밋",D:"1~2분 뒤 Pages 반영"}, a:"ACBD", e:"고치고, 커밋해서 남기고, 푸시로 올리면 Pages 가 1~2분 뒤 새 모습을 보여 줍니다." },
+    { n:17, t:"ox", d:2, q:"푸시하자마자 새로 고침했는데 옛 모습이 보이면 페이지가 망가진 것이다.", a:"X", e:"Pages 가 페이지를 다시 만드는 1~2분 동안은 옛 모습이 보입니다. 기다렸다가 F5 를 누릅니다." },
+    { n:18, t:"mc", d:3, q:"친구가 내 컴퓨터 안 파일 주소(file:///C:/...)를 입력해도 게임이 열리지 않는 까닭은?", o:["커밋 메시지가 짧아서","친구 컴퓨터에는 그 파일이 없어서","인터넷이 느려서","파일 이름이 영어라서"], a:2, e:"그래서 늘 켜져 있는 서버에 두고, 누구나 인터넷 주소로 찾아오게 합니다." },
+  ]},
+  { name: "Part 2 · AI 를 이해하는 말", qs: [
+    { n:19, t:"mc", d:1, q:"LLM 은 무엇의 줄임말일까?", o:["Large Language Model","Long Line Maker","Local Link Manager","Light Learning Machine"], a:1, e:"엄청 많은 글을 읽고(Large) 사람의 말을 다루는(Language) 프로그램(Model)입니다." },
+    { n:20, t:"ox", d:2, q:"AI 는 검색처럼 이미 있는 글을 찾아 그대로 보여 준다.", a:"X", e:"AI 는 새 문장을 한 조각씩 이어 씁니다. 그래서 답이 매번 조금씩 다릅니다." },
+    { n:21, t:"blank", d:2, q:"LLM 은 수많은 글에서 (    ) 말을 가리고 맞혀 보는 연습으로 배웁니다.", o:["영어","다음","맨 처음","가장 긴"], a:2, e:"가린 다음 말을 맞혀 보고 정답과 비교하는 연습을 셀 수 없이 반복합니다." },
+    { n:22, t:"order", d:2, q:"AI 가 답을 만드는 순서대로 놓아 봅니다.", items:{A:"그중 그럴듯한 말을 골라 붙인다",B:"지금까지의 글을 본다",C:"다음 말 후보를 떠올린다",D:"답이 끝날 때까지 반복한다"}, a:"BCAD", e:"지금까지 글을 보고 후보를 떠올린 뒤, 그럴듯한 말을 골라 붙이기를 반복합니다." },
+    { n:23, t:"mc", d:1, q:"모르는 것도 그럴듯하게 지어낸 틀린 말을 무엇이라고 할까?", o:["컨텍스트","커밋","클론","할루시네이션"], a:4, e:"LLM 은 모르는 것도 그럴듯하게 이어 쓸 때가 있습니다." },
+    { n:24, t:"sit", d:3, q:"AI 가 \"퀴즈를 다 만들었습니다\" 라고 했다. 할루시네이션을 막으려면?", o:["결과를 직접 열어 정답을 확인한다","같은 부탁을 열 번 보낸다","바로 /clear 한다","그냥 믿고 친구에게 보낸다"], a:1, e:"다 됐다는 말만 믿지 않고, 결과를 직접 열어 내 눈으로 확인합니다." },
+    { n:25, t:"mc", d:1, q:"AI 가 글을 읽을 때 잘게 나누는 조각의 이름은?", o:["폴더","픽셀","토큰","커밋"], a:3, e:"AI 는 글을 토큰이라는 조각으로 나누고, 다음 말 맞히기도 한 토큰씩 합니다." },
+    { n:26, t:"ox", d:2, q:"글자 수와 토큰(조각) 수는 언제나 똑같다.", a:"X", e:"한글은 1~2글자, 영어는 단어나 단어 조각이 한 토큰이라 글자 수와 다릅니다." },
+    { n:27, t:"mc", d:3, q:"토큰 수와 관계가 없는 것은?", o:["AI 를 쓰는 비용","답하는 데 걸리는 시간","내 GitHub 아이디","AI 가 한 번에 볼 수 있는 양"], a:3, e:"볼 수 있는 양, 비용, 시간은 모두 토큰으로 셉니다." },
+    { n:28, t:"blank", d:1, q:"AI 가 지금 펼쳐 놓고 보고 있는 책상 전부를 (    )(이)라고 합니다.", o:["컨텍스트","저장소","모델","diff"], a:1, e:"대화, 읽은 파일, CLAUDE.md 가 책상(컨텍스트)에 올라갑니다." },
+    { n:29, t:"mc", d:2, q:"Claude 채팅 입력창의 동그라미가 보여 주는 것은?", o:["커밋 개수","인터넷 속도","지금 쓰는 모델","책상(컨텍스트)이 찬 정도"], a:4, e:"동그라미는 컨텍스트, 그 왼쪽 이름은 모델입니다." },
+    { n:30, t:"ox", d:3, q:"책상이 가득 차면 지난 대화를 지우지 않고 요약본으로 접는다.", a:"O", e:"요약본은 짧아서 세부가 흐려질 수 있습니다." },
+    { n:31, t:"sit", d:2, q:"다른 새 작업을 시작하기 전에 책상을 비우는 명령은?", o:["/quiz","/clear","/push","/save"], a:2, e:"/clear 는 새 작업 전에 책상(컨텍스트)을 비웁니다." },
+    { n:32, t:"mc", d:3, q:"/clear 를 해도 규칙과 목표가 남아 있는 까닭은?", o:["Pages 에 올려 두어서","매번 다시 읽히는 CLAUDE.md 에 적어 두어서","커밋을 해 두어서","토큰이 많아서"], a:2, e:"CLAUDE.md 는 새 대화의 첫 부탁보다 먼저 다시 읽히는 메모입니다." },
+    { n:33, t:"match", d:2, q:"Claude 모델 4형제와 설명을 짝 지어 봅니다.", terms:["Fable","Opus","Sonnet","Haiku"], descs:["빠르고 균형 잡힌 모델","가장 빠르고 가벼운 모델","가장 똑똑하고 가장 비싼 모델","깊게 생각하는 강한 모델(우리 수업)"], a:"다라가나", e:"똑똑할수록 느리고 비쌉니다. 우리 수업은 Opus 하나를 씁니다." },
+    { n:34, t:"mc", d:1, q:"채팅 입력창에 보이는, 우리 수업에서 쓰는 모델은?", o:["Fable","Opus","Sonnet","Haiku"], a:2, e:"수업에서는 Opus 하나를 씁니다." },
+    { n:35, t:"ox", d:1, q:"Claude 도 LLM 의 하나다.", a:"O", e:"Claude 처럼 엄청 많은 글을 읽고 말을 다루는 AI 를 LLM 이라고 부릅니다." },
+    { n:36, t:"sit", d:2, q:"AI 에게 같은 질문을 다시 했더니 이번엔 다른 이름을 지어 줬다. 왜일까?", o:["인터넷이 끊겨서","커밋을 안 해서","AI 가 고장 나서","다음 말을 매번 새로 골라 이어 쓰기 때문에"], a:4, e:"AI 는 검색처럼 같은 글을 찾지 않고, 매번 새 문장을 한 조각씩 만듭니다." },
+  ]},
+  { name: "Part 3 · 찾아서 고치는 부탁", qs: [
+    { n:37, t:"mc", d:1, q:"Claude Code 에게 \"재생 버튼 색만 초록으로 바꿔 줘\" 라고 하면?", o:["그 부분을 찾아 그 부분만 고친다","아무것도 하지 않는다","새 파일을 만든다","파일 전체를 처음부터 다시 쓴다"], a:1, e:"파일을 직접 열어 읽고, 고칠 줄을 찾아 그 줄만 바꿉니다." },
+    { n:38, t:"order", d:2, q:"Claude Code 가 고치는 4단계를 순서대로 놓아 봅니다.", items:{A:"파일 찾아 읽기",B:"그 부분만 수정하기",C:"부탁 이해하기",D:"고칠 곳 정하기"}, a:"CADB", e:"먼저 읽고, 찾고, 그다음 고칩니다." },
+    { n:39, t:"ox", d:2, q:"파일 전체를 통째로 다시 쓰면 잘 되던 곳까지 바뀔 수 있다.", a:"O", e:"TRACK 1 에서 재생 버튼만 바꾸려다 볼륨 칸이 사라진 것처럼, 통째로 다시 쓰면 다른 곳도 바뀝니다." },
+    { n:40, t:"mc", d:2, q:"그 부분만 고칠 때 좋은 점이 아닌 것은?", o:["잘 되던 곳이 망가지지 않는다","바뀐 줄로 확인할 수 있다","파일이 저절로 Pages 에 올라간다","빠르다"], a:3, e:"Pages 에 올리려면 커밋하고 푸시해야 합니다." },
+    { n:41, t:"sit", d:2, q:"\"색 바꿔 줘\" 라고만 부탁하면 어떤 일이 생길까?", o:["저절로 커밋된다","파일이 지워진다","색이 들어간 줄이 많아 AI 가 어디인지 헷갈린다","정확히 한 줄만 바로 바뀐다"], a:3, e:"모호하면 후보가 많아집니다. 어디를 바꿀지 말해 줍니다." },
+    { n:42, t:"blank", d:1, q:"또렷한 부탁에는 어디 · 무엇 · (    )이(가) 들어갑니다.", o:["어떻게","언제","누가","왜"], a:1, e:"예: 재생 버튼(어디) 색(무엇)을 초록으로(어떻게)." },
+    { n:43, t:"fix", d:2, q:"\"색 바꿔 줘\" 를 바르게 고친 부탁은?", o:["\"전부 다시 만들어 줘\"","\"아무 색이나 바꿔 줘\"","\"색 좀 예쁘게 해 줘\"","\"재생 버튼 색을 초록으로 바꿔 줘\""], a:4, e:"어디(재생 버튼) · 무엇(색) · 어떻게(초록으로)가 모두 들어 있습니다." },
+    { n:44, t:"fix", d:3, q:"\"그거 좀 크게 해 줘\" 를 바르게 고친 부탁은?", o:["\"그거 진짜 크게 해 줘\"","\"곡 제목 글자 크기를 두 배로 키워 줘\"","\"다 크게 해 줘\"","\"처음부터 다시 만들어 줘\""], a:2, e:"\"그거\" 대신 어디를, \"크게\" 대신 얼마나를 말합니다." },
+    { n:45, t:"sit", d:3, q:"Claude Code 가 고친 뒤 무엇이 바뀌었는지 확인하려면 어디를 보면 될까?", o:["토큰 수","빨강 · 초록으로 보이는 바뀐 줄","입력창의 모델 이름","내 GitHub 아이디"], a:2, e:"빨강 − 는 빠진 줄, 초록 + 는 들어온 줄입니다." },
+    { n:46, t:"match", d:3, q:"평소에 하는 말과, 용어로 바꾼 부탁을 짝 지어 봅니다.", terms:["이거 남겨 둬","인터넷에 올려","다시 가져와","책상 좀 비워"], descs:["\"week-02 를 푸시해 줘\"","\"GitHub 의 새 커밋을 풀 해 줘\"","\"week-02 를 커밋해 줘\"","/clear 입력하기"], a:"다가나라", e:"용어로 말하면 AI 가 되묻지 않고 한 번에 알아듣습니다." },
+    { n:47, t:"ox", d:1, q:"부탁 끝에 \"나머지는 그대로 둬\" 를 붙이면 고칠 곳이 아닌 곳은 건드리지 말라는 뜻이 된다.", a:"O", e:"그 부분만 고치라는 뜻이 더 분명해집니다." },
+    { n:48, t:"blank", d:2, q:"\"재생 버튼 색을 초록으로 바꿔 줘\" 에서 재생 버튼은 어디 · 무엇 · 어떻게 중 (    )입니다.", o:["무엇","어떻게","언제","어디"], a:4, e:"재생 버튼(어디) 색(무엇)을 초록으로(어떻게)." },
+    { n:49, t:"fix", d:2, q:"\"글자 좀 바꿔 줘\" 를 바르게 고친 부탁은?", o:["\"곡 제목을 우주 산책 (라이브) 로 바꿔 줘\"","\"아무 글자나 바꿔 줘\"","\"처음부터 다시 써 줘\"","\"글자 다 바꿔 줘\""], a:1, e:"어디(곡 제목)와 어떻게(무엇으로 바꿀지)를 함께 말합니다." },
+    { n:50, t:"order", d:3, q:"고친 결과를 친구에게 보여 주기까지 순서대로 놓아 봅니다.", items:{A:"바뀐 줄 확인하기",B:"커밋하고 푸시하기",C:"그 부분만 고쳐 달라고 부탁하기",D:"Pages 주소로 열어 보기"}, a:"CABD", e:"부탁하고, 바뀐 줄을 확인한 뒤, 커밋 · 푸시하면 Pages 주소로 새 모습을 봅니다." },
+  ]},
+];
+
+const TYPE_NAME = { mc:"4지선다", ox:"OX", blank:"빈칸", order:"순서", match:"짝 맞히기", sit:"상황", fix:"부탁 고치기" };
+const LEVEL = { 1:"★ 쉬움", 2:"★★ 보통", 3:"★★★ 어려움" };
+const NUM = ["①","②","③","④"];
+const KOR = ["가","나","다","라"];
+
+const $ = id => document.getElementById(id);
+let part = null, idx = 0, score = 0, missed = [], answered = false;
+const MAX_HEARTS = 3;
+let hearts = MAX_HEARTS;
+
+function drawHearts() {
+  $("hearts").textContent = "❤️".repeat(Math.max(hearts, 0)) + "🤍".repeat(MAX_HEARTS - Math.max(hearts, 0));
+}
+
+// ===== 3D 달리기 게임 =====
+const DODGE = 150;                    // 퀴즈를 풀고 난 뒤 장애물을 피하는 거리(m)
+const CLEAR = 50;                     // 퀴즈가 나오기 전, 장애물이 없는 거리(m)
+const GATE_AHEAD = 80;                // 퀴즈가 뜬 뒤 정답 줄까지 거리(m)
+const LANES = [-3.3, -1.1, 1.1, 3.3]; // 4줄
+const LANE_COLORS = ["#e63946", "#2b6cff", "#2f9e44", "#f4a100"];
+const TILE = 20;
+const G = { ready: false, running: false, dist: 0, speed: 12, coins: 0, phase: "run",
+            segStart: 0, quizAt: DODGE + CLEAR, gate: null, opts: null,
+            lane: 1, y: 0, vy: 0, inv: 0, spawnAt: 0, t: 0, last: 0, objs: [] };
+let renderer, scene, camera, player, GEO, coinMat;
+const legs = [], arms = [], tiles = [], decor = [];
+const MATS = {};
+function mat(c) { return MATS[c] || (MATS[c] = new THREE.MeshLambertMaterial({ color: c })); }
+
+function initGame() {
+  if (G.ready) { resize(); return true; }
+  if (!window.THREE) {
+    $("gameMsg").style.fontSize = "1.1rem";
+    $("gameMsg").textContent = "3D 그림 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로 고침(F5) 해 주세요.";
+    return false;
+  }
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  $("stage").prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fd8ff);
+  scene.fog = new THREE.Fog(0x9fd8ff, 35, 95);
+  camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x557755, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+  sun.position.set(5, 10, 6); scene.add(sun);
+
+  GEO = {
+    bar: new THREE.BoxGeometry(1.9, 0.35, 0.15),
+    post: new THREE.BoxGeometry(0.12, 0.85, 0.12),
+    tall: new THREE.BoxGeometry(1.9, 2.4, 1.2),
+    tallTop: new THREE.BoxGeometry(1.95, 0.2, 1.25),
+    coin: new THREE.CylinderGeometry(0.38, 0.38, 0.08, 20).rotateX(Math.PI / 2),
+  };
+  coinMat = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x664400 });
+
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 300), mat(0x7cc96a));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.02, -100); scene.add(grass);
+  for (let i = 0; i < 7; i++) { const t = makeTile(); t.position.z = -i * TILE; tiles.push(t); scene.add(t); }
+  for (let i = 0; i < 40; i++) {
+    const d = makeDecor();
+    d.position.set((i % 2 ? 1 : -1) * (7.5 + Math.random() * 4), 0, 10 - Math.floor(i / 2) * 6);
+    decor.push(d); scene.add(d);
+  }
+  player = makePlayer(); scene.add(player);
+
+  resize();
+  window.addEventListener("resize", resize);
+  G.ready = true;
+  requestAnimationFrame(loop);
+  return true;
+}
+
+function resize() {
+  if (!renderer) return;
+  const s = $("stage"), w = s.clientWidth, h = s.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w / h < 1 ? 78 : 62;   // 좁은 화면에서도 4줄이 다 보이게
+  camera.updateProjectionMatrix();
+}
+
+function makeTile() {
+  const g = new THREE.Group();
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(9, TILE), mat(0x5a6170));
+  road.rotation.x = -Math.PI / 2; g.add(road);
+  for (const x of [-2.2, 0, 2.2]) for (let z = -TILE / 2 + 1; z < TILE / 2; z += 4) {
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 2), mat(0xffffff));
+    d.position.set(x, 0.01, z); g.add(d);
+  }
+  for (const x of [-4.65, 4.65]) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, TILE), mat(0xe8e2d0));
+    c.position.set(x, 0.12, 0); g.add(c);
+  }
+  return g;
+}
+
+function makeDecor() {
+  const g = new THREE.Group();
+  if (Math.random() < 0.35) {
+    const h = 2 + Math.random() * 4;
+    const colors = [0xf4a261, 0xe9c46a, 0x90caf9, 0xce93d8, 0xffffff];
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, h, 2.4), mat(colors[Math.floor(Math.random() * colors.length)]));
+    b.position.y = h / 2; g.add(b);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.2, 4), mat(0xd1495b));
+    roof.position.y = h + 0.6; roof.rotation.y = Math.PI / 4; g.add(roof);
+  } else {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 1, 8), mat(0x8b5a2b));
+    trunk.position.y = 0.5; g.add(trunk);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2, 10), mat(0x2f9e44));
+    leaf.position.y = 2; g.add(leaf);
+  }
+  return g;
+}
+
+// 새로 만든 캐릭터: 주황 후드 + 파란 모자 + 노란 가방 (뒤에서 보는 모습)
+function makePlayer() {
+  const g = new THREE.Group();
+  const add = (geo, c, x, y, z, parent = g) => {
+    const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); parent.add(m); return m;
+  };
+  add(new THREE.CylinderGeometry(0.42, 0.48, 0.95, 16), 0xff7a3d, 0, 1.3, 0);
+  add(new THREE.SphereGeometry(0.4, 20, 16), 0xffd3a8, 0, 2.12, 0);
+  add(new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0x2b6cff, 0, 2.2, 0);
+  add(new THREE.BoxGeometry(0.5, 0.1, 0.4), 0x2b6cff, 0, 2.22, -0.45);
+  add(new THREE.BoxGeometry(0.62, 0.65, 0.3), 0xffd23f, 0, 1.38, 0.42);
+  for (const side of [-1, 1]) {
+    const hip = new THREE.Group(); hip.position.set(side * 0.2, 0.85, 0); g.add(hip);
+    add(new THREE.BoxGeometry(0.24, 0.8, 0.26), 0x23395b, 0, -0.4, 0, hip);
+    add(new THREE.BoxGeometry(0.28, 0.14, 0.4), 0xffffff, 0, -0.8, -0.05, hip);
+    legs.push(hip);
+    const sh = new THREE.Group(); sh.position.set(side * 0.55, 1.68, 0); g.add(sh);
+    add(new THREE.BoxGeometry(0.18, 0.65, 0.2), 0xff7a3d, 0, -0.32, 0, sh);
+    add(new THREE.SphereGeometry(0.12, 10, 8), 0xffd3a8, 0, -0.7, 0, sh);
+    arms.push(sh);
+  }
+  return g;
+}
+
+function addObs(kind, lane, z) {
+  const g = new THREE.Group();
+  if (kind === "low") {           // 낮은 막대: 점프로 넘는다
+    const bar = new THREE.Mesh(GEO.bar, mat(0xe63946)); bar.position.y = 0.7; g.add(bar);
+    for (const x of [-0.85, 0.85]) { const p = new THREE.Mesh(GEO.post, mat(0xffffff)); p.position.set(x, 0.42, 0); g.add(p); }
+  } else {                        // 높은 상자: 옆 줄로 피한다
+    const b = new THREE.Mesh(GEO.tall, mat(Math.random() < 0.5 ? 0x6a4c93 : 0xb5835a)); b.position.y = 1.2; g.add(b);
+    const top = new THREE.Mesh(GEO.tallTop, mat(0xffd166)); top.position.y = 2.45; g.add(top);
+  }
+  g.position.set(LANES[lane], 0, z);
+  scene.add(g);
+  G.objs.push({ kind, mesh: g });
+}
+function addCoin(lane, z, y) {
+  const c = new THREE.Mesh(GEO.coin, coinMat);
+  c.position.set(LANES[lane], y, z);
+  scene.add(c);
+  G.objs.push({ kind: "coin", mesh: c });
+}
+function spawnRow(z) {
+  const r = Math.random();
+  const l = shuffle([0, 1, 2, 3]);
+  const coinLine = (lane, y) => { for (let i = 0; i < 5; i++) addCoin(lane, z + 4 - i * 2, y); };
+  if (r < 0.35) {
+    addObs(Math.random() < 0.5 ? "low" : "tall", l[0], z);
+    addObs("tall", l[1], z);
+    coinLine(l[2], 0.9);
+  } else if (r < 0.75) {          // 세 줄 막힘, 한 줄은 꼭 비워 둔다
+    addObs("tall", l[0], z);
+    addObs("tall", l[1], z);
+    addObs(Math.random() < 0.5 ? "tall" : "low", l[2], z);
+    coinLine(l[3], 0.9);
+  } else {                        // 네 줄 모두 낮은 막대 → 점프!
+    [0, 1, 2, 3].forEach(i => addObs("low", i, z));
+    addCoin(l[0], z, 2.4);
+  }
+}
+function removeObj(i) { scene.remove(G.objs[i].mesh); G.objs.splice(i, 1); }
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - (G.last || now)) / 1000, 0.05);
+  G.last = now;
+  if (G.running) step(dt);
+  camera.position.set(player.position.x * 0.5, 4.2, 7.5);
+  camera.lookAt(player.position.x * 0.5, 1, -8);
+  renderer.render(scene, camera);
+}
+
+function step(dt) {
+  G.t += dt;
+  // 퀴즈를 읽는 동안에는 천천히 달린다
+  const target = G.phase === "quiz" ? 9 : Math.min(12 + G.dist / 80, 20);
+  G.speed += (target - G.speed) * Math.min(1, dt * 2);
+  const dz = G.speed * dt;
+  G.dist += dz;
+
+  tiles.forEach(t => { t.position.z += dz; if (t.position.z > 20) t.position.z -= TILE * tiles.length; });
+  decor.forEach(d => { d.position.z += dz; if (d.position.z > 12) d.position.z -= 120; });
+
+  // 장애물은 75m 앞에 생긴다. 문을 지나고 30m 뒤부터 다음 퀴즈 50m 전까지만 놓는다
+  const quizing = G.phase === "quiz" && G.gate;
+  const nextQuizAt = quizing ? G.dist - G.gate.position.z + DODGE + CLEAR : G.quizAt;
+  const canSpawn = G.phase === "run" || (quizing && G.gate.position.z > -45);
+  if (canSpawn && G.dist >= G.spawnAt && G.dist + 75 < nextQuizAt - CLEAR) {
+    spawnRow(-75);
+    G.spawnAt = G.dist + Math.max(12, 22 - G.speed * 0.4) + Math.random() * 8;
+  }
+
+  // 정답 줄(문)
+  if (G.gate) {
+    G.gate.position.z += dz;
+    if (G.phase === "quiz" && G.gate.position.z >= 0) passGate();
+    if (G.gate && G.gate.position.z > 9) removeGate();
+  }
+
+  // 캐릭터 움직임
+  const px = player.position.x + (LANES[G.lane] - player.position.x) * Math.min(1, dt * 12);
+  player.position.x = px;
+  if (G.y > 0 || G.vy > 0) {
+    G.vy -= 28 * dt; G.y += G.vy * dt;
+    if (G.y <= 0) { G.y = 0; G.vy = 0; }
+  }
+  player.position.y = G.y;
+  const swing = G.y > 0 ? 0.6 : Math.sin(G.t * 14) * 0.9;
+  legs[0].rotation.x = swing; legs[1].rotation.x = G.y > 0 ? -0.3 : -swing;
+  arms[0].rotation.x = -swing; arms[1].rotation.x = G.y > 0 ? -0.6 : swing;
+  if (G.inv > 0) { G.inv -= dt; player.visible = Math.floor(G.t * 12) % 2 === 0; }
+  else player.visible = true;
+
+  // 장애물 · 동전
+  for (let i = G.objs.length - 1; i >= 0; i--) {
+    const o = G.objs[i], m = o.mesh;
+    m.position.z += dz;
+    if (o.kind === "coin") m.rotation.y += dt * 4;
+    const z = m.position.z;
+    if (z > 9) { removeObj(i); continue; }
+    if (o.hit || Math.abs(z) > 0.7 || Math.abs(m.position.x - px) > 1.0) continue;
+    if (o.kind === "coin") {
+      if (Math.abs(m.position.y - (G.y + 1.2)) < 1.3) { G.coins++; removeObj(i); }
+    } else if (G.inv <= 0 && (o.kind === "tall" || G.y < 0.9)) {
+      o.hit = true;
+      hitObstacle();
+      if (!G.running) return;
+    }
+  }
+
+  updateHUD();
+  if (G.phase === "run" && G.dist >= G.quizAt) startQuiz();
+}
+
+function hitObstacle(endDelay = 1000) {
+  hearts--;
+  drawHearts();
+  G.inv = 1.5;
+  const s = $("stage");
+  s.classList.remove("hit"); s.offsetWidth; s.classList.add("hit");
+  if (hearts <= 0) {
+    G.running = false;
+    player.visible = true;
+    $("gameMsg").textContent = "💥 꽈당!";
+    const my = cdToken;
+    setTimeout(() => { if (my === cdToken) showEnd(); }, endDelay);
+  }
+}
+
+function updateHUD() {
+  $("hudDist").textContent = `🏃 ${Math.floor(G.dist)}m`;
+  $("hudCoins").textContent = `🪙 ${G.coins}`;
+  $("hudQuiz").textContent = part ? `📝 ${idx}/${part.qs.length}` : "";
+  const p = G.phase === "run" ? (G.dist - G.segStart) / (G.quizAt - G.segStart) : 1;
+  $("nextFill").style.width = `${Math.max(0, Math.min(100, p * 100))}%`;
+  if (G.phase === "quiz" && G.gate) {
+    $("count").textContent = `${idx + 1} / ${part.qs.length} · 정답 줄까지 ${Math.max(0, Math.ceil(-G.gate.position.z))}m`;
+  }
+}
+
+// ===== 4줄 정답 고르기 =====
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// 정답 하나 + 틀린 순서(또는 짝) 셋을 섞어 4줄에 놓는다
+function fourPerms(correct) {
+  const set = new Set([correct]);
+  while (set.size < 4) set.add(shuffle(correct.split("")).join(""));
+  return shuffle([...set]);
+}
+// 문제마다 줄 4개에 놓을 보기와 정답 줄을 만든다
+function laneOptions(q) {
+  if (q.t === "ox") {
+    const c = { O: "#2b6cff", X: "#e63946" };
+    const lanes = ["O", "O", "X", "X"].map(v => ({ gate: v, text: v, color: c[v] }));
+    return { lanes, correct: lanes.map((l, i) => l.gate === q.a ? i : -1).filter(i => i >= 0), answerText: q.a };
+  }
+  if (q.t === "order" || q.t === "match") {
+    const show = q.t === "order"
+      ? p => p.split("").join(" → ")
+      : p => p.split("").map((k, i) => `${i + 1}-${k}`).join(" · ");
+    const perms = fourPerms(q.a);
+    return { lanes: perms.map((p, i) => ({ gate: NUM[i], text: show(p), color: LANE_COLORS[i] })),
+             correct: [perms.indexOf(q.a)], answerText: show(q.a) };
+  }
+  return { lanes: q.o.map((t, i) => ({ gate: NUM[i], text: t, color: LANE_COLORS[i] })),
+           correct: [q.a - 1], answerText: `${NUM[q.a - 1]} ${q.o[q.a - 1]}` };
+}
+
+function labelTexture(text, color) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 192;
+  const x = c.getContext("2d");
+  x.fillStyle = color; x.fillRect(0, 0, 256, 192);
+  x.strokeStyle = "#fff"; x.lineWidth = 12; x.strokeRect(6, 6, 244, 180);
+  x.fillStyle = "#fff"; x.font = "bold 130px 'Malgun Gothic', sans-serif";
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(text, 128, 104);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeGate(opts) {
+  const g = new THREE.Group();
+  g.userData.dispose = [];
+  opts.lanes.forEach((l, i) => {
+    const tex = labelTexture(l.gate, l.color);
+    const boardMat = new THREE.MeshBasicMaterial({ map: tex });
+    const floorMat = new THREE.MeshBasicMaterial({ color: l.color, transparent: true, opacity: 0.45 });
+    g.userData.dispose.push(tex, boardMat, floorMat);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.4), boardMat);
+    board.position.set(LANES[i], 3.1, 0); g.add(board);
+    for (const dx of [-0.95, 0.95]) {
+      const p = new THREE.Mesh(GEO.post, mat(0xffffff));
+      p.scale.y = 3.2; p.position.set(LANES[i] + dx, 1.36, 0); g.add(p);
+    }
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 6), floorMat);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(LANES[i], 0.03, 2); g.add(floor);
+  });
+  g.position.z = -GATE_AHEAD;
+  return g;
+}
+function removeGate() {
+  if (!G.gate) return;
+  scene.remove(G.gate);
+  G.gate.userData.dispose.forEach(d => d.dispose());
+  G.gate = null;
+}
+
+// 퀴즈 시작: 화면 위에 문제, 길 위에 보기 4줄
+function startQuiz() {
+  G.phase = "quiz";
+  for (let i = G.objs.length - 1; i >= 0; i--) if (G.objs[i].kind !== "coin") removeObj(i);
+  G.opts = laneOptions(part.qs[idx]);
+  renderQuestion();
+  removeGate();
+  G.gate = makeGate(G.opts);
+  scene.add(G.gate);
+  $("quiz").classList.remove("hidden");
+  $("quiz").scrollTop = 0;
+}
+
+// 문을 지나는 순간 지금 있는 줄로 채점
+function passGate() {
+  const ok = G.opts.correct.includes(G.lane);
+  G.phase = "run";
+  G.segStart = G.dist;
+  G.quizAt = G.dist + DODGE + CLEAR;
+  finish(ok);
+}
+
+function move(d) { G.lane = Math.max(0, Math.min(LANES.length - 1, G.lane + d)); }
+function jump() { if (G.y === 0) G.vy = 10; }
+
+function resetGame() {
+  while (G.objs.length) removeObj(0);
+  removeGate();
+  Object.assign(G, { dist: 0, speed: 12, coins: 0, phase: "run", segStart: 0, quizAt: DODGE + CLEAR,
+                     opts: null, lane: 1, y: 0, vy: 0, inv: 0, spawnAt: 0, t: 0 });
+  $("quiz").classList.add("hidden");
+  player.position.set(LANES[1], 0, 0);
+  player.visible = true;
+  $("gameMsg").textContent = "";
+  updateHUD();
+}
+
+let cdToken = 0;
+function countdown(steps = ["3", "2", "1", "출발!"]) {
+  const my = ++cdToken;
+  let i = 0;
+  G.running = false;
+  const tick = () => {
+    if (my !== cdToken) return;
+    if (i < steps.length) { $("gameMsg").textContent = steps[i++]; setTimeout(tick, 600); }
+    else { $("gameMsg").textContent = ""; G.running = true; }
+  };
+  tick();
+}
+
+// 조작: 키보드 · 화면 밀기 · 버튼
+window.addEventListener("keydown", e => {
+  if (!G.running) return;
+  const k = e.key;
+  if (k === "ArrowLeft" || k === "a" || k === "A") move(-1);
+  else if (k === "ArrowRight" || k === "d" || k === "D") move(1);
+  else if (k === "ArrowUp" || k === " " || k === "w" || k === "W") jump();
+  else return;
+  e.preventDefault();
+});
+let touch0 = null;
+$("stage").addEventListener("touchstart", e => { touch0 = e.touches[0]; }, { passive: true });
+$("stage").addEventListener("touchend", e => {
+  if (!touch0 || !G.running) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch0.clientX, dy = t.clientY - touch0.clientY;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1);
+  else if (dy < -30) jump();
+  touch0 = null;
+});
+document.querySelectorAll(".pad button").forEach(b => {
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (!G.running) return;
+    const a = b.dataset.act;
+    if (a === "left") move(-1); else if (a === "right") move(1); else jump();
+  });
+});
+
+function show(id) {
+  ["start","game","end"].forEach(s => $(s).classList.toggle("hidden", s !== id));
+}
+
+// Part 고르기 화면
+PARTS.forEach((p, i) => {
+  const b = document.createElement("button");
+  b.className = "part-btn";
+  b.innerHTML = `<b>${p.name}</b><span>${p.qs.length}문제</span>`;
+  b.onclick = () => startPart(i);
+  $("partList").appendChild(b);
+});
+
+function startPart(i) {
+  part = PARTS[i]; idx = 0; score = 0; missed = []; hearts = MAX_HEARTS;
+  show("game");
+  $("quiz").classList.add("hidden");
+  drawHearts();
+  if (!initGame()) return;
+  resetGame();
+  countdown();
+}
+
+function renderQuestion() {
+  const q = part.qs[idx];
+  answered = false;
+  $("partName").textContent = part.name;
+  $("count").textContent = `${idx + 1} / ${part.qs.length}`;
+  $("barFill").style.width = `${(idx / part.qs.length) * 100}%`;
+  $("typeTag").textContent = `Q${q.n} · ${TYPE_NAME[q.t]}`;
+  $("levelTag").textContent = LEVEL[q.d];
+  $("question").textContent = q.q;
+  $("result").className = "result hidden";
+  const area = $("answerArea");
+  area.innerHTML = "";
+
+  // 순서 · 짝 맞히기는 재료(A~D, 1~4 와 가~라)를 먼저 보여 준다
+  if (q.t === "order" || q.t === "match") {
+    const info = document.createElement("div");
+    info.className = "info";
+    info.innerHTML = q.t === "order"
+      ? Object.entries(q.items).map(([k, v]) => `<div><b>${k}</b> ${escapeHtml(v)}</div>`).join("")
+      : q.terms.map((t, i) => `<div><b>${i + 1}</b> ${escapeHtml(t)}</div>`).join("") +
+        q.descs.map((d, i) => `<div><b>${KOR[i]}</b> ${escapeHtml(d)}</div>`).join("");
+    area.appendChild(info);
+  }
+
+  // 왼쪽부터 1~4번 줄. 색이 길 위의 문 색과 같다
+  const grid = document.createElement("div");
+  grid.className = "lanes";
+  const lanes = G.opts.lanes;
+  lanes.forEach((l, i) => {
+    if (q.t === "ox" && i % 2) return;
+    const chip = document.createElement("div");
+    chip.className = "lane-chip" + (q.t === "ox" ? " wide" : "");
+    chip.style.borderColor = l.color;
+    chip.innerHTML = q.t === "ox" ? l.gate : `<b style="color:${l.color}">${l.gate}</b>${escapeHtml(l.text)}`;
+    grid.appendChild(chip);
+  });
+  area.appendChild(grid);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// 채점 결과와 한 줄 해설
+function finish(ok) {
+  const q = part.qs[idx];
+  const r = $("result");
+  r.className = "result " + (ok ? "good" : "bad");
+  r.innerHTML = "";
+  const head = document.createElement("b");
+  head.textContent = ok ? "⭕ 맞았어요! 그대로 달려요 🪙 +10" : `❌ 틀린 줄! 💔 하트 -1 · 정답: ${G.opts.answerText}`;
+  const exp = document.createElement("div");
+  exp.textContent = q.e;
+  r.append(head, exp);
+  $("answerArea").innerHTML = "";
+  $("count").textContent = `${idx + 1} / ${part.qs.length}`;
+  $("barFill").style.width = `${((idx + 1) / part.qs.length) * 100}%`;
+
+  idx++;
+  if (ok) { score++; G.coins += 10; } else { missed.push(q); hitObstacle(3000); }
+  updateHUD();
+  const my = cdToken;
+  if (hearts > 0 && idx >= part.qs.length) {        // 마지막 문제까지 다 풀었다
+    G.phase = "done";
+    $("gameMsg").textContent = "🏁 완주!";
+    setTimeout(() => { if (my === cdToken) showEnd(); }, 3000);
+  } else if (hearts > 0) {                          // 해설을 잠깐 보여 주고 닫는다
+    setTimeout(() => { if (my === cdToken && G.phase === "run") $("quiz").classList.add("hidden"); }, 5000);
+  }
+}
+
+function showEnd() {
+  cdToken++;
+  G.running = false;
+  show("end");
+  const total = part.qs.length;
+  $("endPart").textContent = part.name;
+  $("score").textContent = `${score} / ${total}`;
+  const rate = score / total;
+  const runInfo = ` (🏃 ${Math.floor(G.dist)}m · 🪙 ${G.coins})`;
+  $("endMsg").textContent = (hearts <= 0
+    ? "💔 하트가 다 떨어졌어요! 다시 달려 볼까요?"
+    : rate === 1 ? "🏁 결승선 도착! 모두 맞혔어요! 🎉" : rate >= 0.7 ? "🏁 결승선 도착! 틀린 문제만 다시 볼까요?" : "🏁 끝까지 달렸어요. 다시 풀면 더 잘할 수 있어요.") + runInfo;
+  $("missed").innerHTML = missed.length
+    ? "<b>틀린 문제</b><ul style='text-align:left'>" + missed.map(q => `<li>Q${q.n} · ${escapeHtml(q.q)}</li>`).join("") + "</ul>"
+    : "";
+}
+
+$("retryBtn").onclick = () => startPart(PARTS.indexOf(part));
+$("homeBtn").onclick = () => show("start");
+</script>
+</body>
+</html>
