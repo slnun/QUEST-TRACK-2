@@ -53,7 +53,8 @@ week-03/
 ├─ frames/1.png ~ 4.png  ← 자른 그림
 ├─ cut.py           ← 그림 자르는 코드
 ├─ keycount.py      ← 키를 눌렀다는 신호만 받는 코드 (어떤 키인지는 안 읽음)
-└─ pet.py           ← 펫 프로그램
+├─ pet.py           ← 펫 프로그램
+└─ build.py         ← dist/pet.exe 로 묶는 코드 (.venv\Scripts\python build.py)
 ```
 
 ## 4. 단계

@@ -26,7 +26,8 @@ from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
 
 from keycount import KeyPressCounter
 
-HERE = Path(__file__).parent
+# pet.exe 로 켰을 때는 그림이 exe 가 풀어 놓은 임시 폴더(sys._MEIPASS)에 있다
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 FRAMES = HERE / "frames"
 PET_SIZE = 150     # 펫 크기(픽셀). 가로 · 세로 중 긴 쪽이 이 크기가 된다.
 EDGE_GAP = 8       # 화면 오른쪽 끝, 작업 표시줄과 띄울 간격(픽셀)
