@@ -1,12 +1,17 @@
 """내 캐릭터 데스크톱 펫.
 
-지금은 4단계까지:
-- ① 그림을 화면 오른쪽 아래, 작업 표시줄 바로 위에 테두리 없는 투명 창으로 띄운다.
+지금은 5단계까지:
+- 펫을 화면 오른쪽 아래, 작업 표시줄 바로 위에 테두리 없는 투명 창으로 띄운다.
   늘 다른 창보다 위에 있다.
 - 오른쪽 클릭 → `끄기` 메뉴로 끈다.
 - 왼쪽 버튼으로 끌어서 옮긴다.
 - 키를 누른 횟수만 세서 펫 아래에 `오늘 N번` 으로 보여 준다.
   어떤 키인지는 읽지 않고, 횟수도 저장하지 않는다 (끄면 0). → keycount.py
+- 반응 규칙 (그림 ① 웃음 ② 왼손 타자 ③ 오른손 타자 ④ 잠자기):
+  - 치는 중: 키를 누를 때마다 ② ↔ ③
+  - 멈춤: 마지막 키부터 1초 뒤 ①
+  - 잠: 마지막 키부터 11초 뒤 ④ (처음 켰을 때도 ① 로 시작해서 11초 뒤 ④)
+  - 깨어남: ④ 일 때 키를 누르면 ① 을 1초 보여 준 뒤, 계속 치고 있으면 ②③
 
 실행: .venv\\Scripts\\python pet.py
 """
@@ -15,7 +20,7 @@ import signal
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
 
@@ -25,6 +30,14 @@ HERE = Path(__file__).parent
 FRAMES = HERE / "frames"
 PET_SIZE = 150     # 펫 크기(픽셀). 가로 · 세로 중 긴 쪽이 이 크기가 된다.
 EDGE_GAP = 8       # 화면 오른쪽 끝, 작업 표시줄과 띄울 간격(픽셀)
+
+# 반응 규칙 시간(밀리초, 1000 = 1초)
+STOP_AFTER = 1000      # 마지막 키부터 이만큼 지나면 '멈춤' → ①
+SLEEP_AFTER = 11000    # 마지막 키부터 이만큼 지나면 '잠' → ④  (멈춤 1초 + 10초)
+WAKE_SHOW = 1000       # 깨어날 때 ① 을 보여 주는 시간
+
+# 그림 번호
+SMILE, LEFT_TYPE, RIGHT_TYPE, SLEEP = 1, 2, 3, 4
 
 
 def load_frame(number, dpr):
@@ -51,9 +64,11 @@ class Pet(QWidget):
         # 창 바탕을 투명하게 해서 그림만 보이게
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
+        # 그림 네 장을 미리 불러 둔다 (바꿀 때 빠르게)
         dpr = self.screen().devicePixelRatio()
+        self.frames = {n: load_frame(n, dpr) for n in (SMILE, LEFT_TYPE, RIGHT_TYPE, SLEEP)}
         self.picture = QLabel()
-        self.picture.setPixmap(load_frame(1, dpr))
+        self.picture.setPixmap(self.frames[SMILE])  # 창 크기를 정하려면 먼저 그림이 있어야 함
 
         # 펫 아래 누른 횟수. 어떤 바탕 위에서도 보이게 반투명 검은 바탕에 흰 글자.
         self.count = 0
@@ -74,6 +89,27 @@ class Pet(QWidget):
 
         self.drag_offset = None  # 끄는 중일 때: 펫 왼쪽 위에서 마우스까지 거리
 
+        # ── 반응 규칙 상태 ──
+        # mode: "idle"(멈춤, ①) / "type"(치는 중, ②③) / "sleep"(잠, ④) / "wake"(깨는 중, ①)
+        self.mode = "idle"
+        self.typing_frame = RIGHT_TYPE  # 다음 키에 ② 가 나오도록 ③ 에서 시작
+        self.stop_timer = self.make_timer(self.on_stop)
+        self.sleep_timer = self.make_timer(self.on_sleep)
+        self.wake_timer = self.make_timer(self.on_wake_end)
+        self.show_frame(SMILE)
+        self.sleep_timer.start(SLEEP_AFTER)  # 켜고 아무것도 안 치면 11초 뒤 잠
+
+    def make_timer(self, callback):
+        """한 번만 울리는 타이머. start() 를 다시 부르면 처음부터 다시 잰다."""
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(callback)
+        return timer
+
+    def show_frame(self, number):
+        self.frame = number
+        self.picture.setPixmap(self.frames[number])
+
     def move_to_corner(self):
         """작업 표시줄을 뺀 화면 영역의 오른쪽 아래로 옮긴다."""
         area = self.screen().availableGeometry()
@@ -81,11 +117,49 @@ class Pet(QWidget):
         y = area.bottom() - self.height() - EDGE_GAP
         self.move(x, y)
 
-    # ── 누른 횟수 ──
+    # ── 키를 누를 때 ──
     def on_key_press(self):
-        """키가 한 번 눌릴 때마다 불린다. 숫자만 1 올린다."""
+        """키가 한 번 눌릴 때마다 불린다. 숫자를 1 올리고 그림을 바꾼다."""
         self.count += 1
         self.show_count()
+
+        # 마지막 키 시간이 바뀌었으니 '멈춤', '잠' 시간을 처음부터 다시 잰다
+        self.stop_timer.start(STOP_AFTER)
+        self.sleep_timer.start(SLEEP_AFTER)
+
+        if self.mode == "sleep":        # 자다가 깸 → ① 을 1초 보여 줌
+            self.mode = "wake"
+            self.show_frame(SMILE)
+            self.wake_timer.start(WAKE_SHOW)
+        elif self.mode == "wake":       # 깨는 1초 동안은 ① 그대로
+            pass
+        else:                           # 치는 중 → ② ↔ ③
+            self.mode = "type"
+            self.typing_frame = LEFT_TYPE if self.typing_frame == RIGHT_TYPE else RIGHT_TYPE
+            self.show_frame(self.typing_frame)
+
+    # ── 시간이 지났을 때 ──
+    def on_stop(self):
+        """마지막 키부터 1초 → ① (깨는 중이면 깨기가 끝날 때 정함)"""
+        if self.mode != "wake":
+            self.mode = "idle"
+            self.show_frame(SMILE)
+
+    def on_sleep(self):
+        """마지막 키부터 11초 → ④"""
+        self.wake_timer.stop()
+        self.mode = "sleep"
+        self.show_frame(SLEEP)
+
+    def on_wake_end(self):
+        """깨어나서 1초 뒤: 아직 치고 있으면 ②③, 멈췄으면 ① 그대로"""
+        if self.stop_timer.isActive():  # 마지막 키가 1초 안이면 아직 치는 중
+            self.mode = "type"
+            self.typing_frame = LEFT_TYPE if self.typing_frame == RIGHT_TYPE else RIGHT_TYPE
+            self.show_frame(self.typing_frame)
+        else:
+            self.mode = "idle"
+            self.show_frame(SMILE)
 
     def show_count(self):
         self.count_label.setText(f"오늘 {self.count}번")
