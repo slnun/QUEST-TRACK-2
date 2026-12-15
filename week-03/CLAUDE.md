@@ -10,5 +10,5 @@
 - 화면 구석에서 내 타자에 맞춰 움직이는 펫 프로그램
 
 ## 이번 주 규칙
-- 펫은 Python 으로 만들고 창은 PySide6-Essentials, 키 듣기는 pynput, 그림 자르기는 Python 기본 기능(zlib), 묶기는 PyInstaller 를 쓴다.
+- 펫은 Python 으로 만들고 창은 PySide6-Essentials, 키 듣기는 Python 기본 기능(ctypes), 그림 자르기는 Python 기본 기능(zlib), 묶기는 PyInstaller 를 쓴다.
 - 어떤 키를 눌렀는지는 저장도 전송도 하지 않고 몇 번 눌렀는지만 센다.

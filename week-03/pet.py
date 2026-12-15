@@ -1,10 +1,12 @@
 """내 캐릭터 데스크톱 펫.
 
-지금은 3단계까지:
+지금은 4단계까지:
 - ① 그림을 화면 오른쪽 아래, 작업 표시줄 바로 위에 테두리 없는 투명 창으로 띄운다.
   늘 다른 창보다 위에 있다.
 - 오른쪽 클릭 → `끄기` 메뉴로 끈다.
 - 왼쪽 버튼으로 끌어서 옮긴다.
+- 키를 누른 횟수만 세서 펫 아래에 `오늘 N번` 으로 보여 준다.
+  어떤 키인지는 읽지 않고, 횟수도 저장하지 않는다 (끄면 0). → keycount.py
 
 실행: .venv\\Scripts\\python pet.py
 """
@@ -15,7 +17,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QApplication, QLabel, QMenu
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
+
+from keycount import KeyPressCounter
 
 HERE = Path(__file__).parent
 FRAMES = HERE / "frames"
@@ -37,7 +41,7 @@ def load_frame(number, dpr):
     return pixmap
 
 
-class Pet(QLabel):
+class Pet(QWidget):
     def __init__(self):
         super().__init__()
         # 테두리 없음 + 늘 위 + 작업 표시줄에 버튼 안 생김
@@ -48,7 +52,23 @@ class Pet(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         dpr = self.screen().devicePixelRatio()
-        self.setPixmap(load_frame(1, dpr))
+        self.picture = QLabel()
+        self.picture.setPixmap(load_frame(1, dpr))
+
+        # 펫 아래 누른 횟수. 어떤 바탕 위에서도 보이게 반투명 검은 바탕에 흰 글자.
+        self.count = 0
+        self.count_label = QLabel()
+        self.count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.count_label.setStyleSheet(
+            "color: white; background: rgba(0, 0, 0, 150);"
+            "border-radius: 8px; padding: 1px 8px; font-size: 12px;")
+        self.show_count()
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+        layout.addWidget(self.picture)
+        layout.addWidget(self.count_label, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.adjustSize()
         self.move_to_corner()
 
@@ -60,6 +80,16 @@ class Pet(QLabel):
         x = area.right() - self.width() - EDGE_GAP
         y = area.bottom() - self.height() - EDGE_GAP
         self.move(x, y)
+
+    # ── 누른 횟수 ──
+    def on_key_press(self):
+        """키가 한 번 눌릴 때마다 불린다. 숫자만 1 올린다."""
+        self.count += 1
+        self.show_count()
+
+    def show_count(self):
+        self.count_label.setText(f"오늘 {self.count}번")
+        self.count_label.adjustSize()
 
     # ── 끌어서 옮기기 (왼쪽 버튼) ──
     def mousePressEvent(self, event):
@@ -86,6 +116,11 @@ def main():
     app = QApplication(sys.argv)
     pet = Pet()
     pet.show()
+
+    counter = KeyPressCounter(pet.on_key_press)
+    counter.start()
+    app.aboutToQuit.connect(counter.stop)
+
     sys.exit(app.exec())
 
 
