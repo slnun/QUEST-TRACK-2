@@ -8,3 +8,7 @@ __pycache__/
 build/
 dist/
 *.spec
+
+# 오늘 누른 횟수 (날짜와 숫자만). 내 컴퓨터에만 둠
+pet-count.json
+pet-count.tmp
