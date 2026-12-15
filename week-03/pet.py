@@ -1,10 +1,12 @@
 """내 캐릭터 데스크톱 펫.
 
-지금은 2단계: ① 그림을 화면 오른쪽 아래, 작업 표시줄 바로 위에
-테두리 없는 투명 창으로 띄운다. 늘 다른 창보다 위에 있다.
+지금은 3단계까지:
+- ① 그림을 화면 오른쪽 아래, 작업 표시줄 바로 위에 테두리 없는 투명 창으로 띄운다.
+  늘 다른 창보다 위에 있다.
+- 오른쪽 클릭 → `끄기` 메뉴로 끈다.
+- 왼쪽 버튼으로 끌어서 옮긴다.
 
 실행: .venv\\Scripts\\python pet.py
-끄기: 실행한 창에서 Ctrl+C (오른쪽 클릭 끄기 메뉴는 3단계에서 만든다)
 """
 
 import signal
@@ -13,7 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QMenu
 
 HERE = Path(__file__).parent
 FRAMES = HERE / "frames"
@@ -50,12 +52,33 @@ class Pet(QLabel):
         self.adjustSize()
         self.move_to_corner()
 
+        self.drag_offset = None  # 끄는 중일 때: 펫 왼쪽 위에서 마우스까지 거리
+
     def move_to_corner(self):
         """작업 표시줄을 뺀 화면 영역의 오른쪽 아래로 옮긴다."""
         area = self.screen().availableGeometry()
         x = area.right() - self.width() - EDGE_GAP
         y = area.bottom() - self.height() - EDGE_GAP
         self.move(x, y)
+
+    # ── 끌어서 옮기기 (왼쪽 버튼) ──
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.drag_offset = event.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, event):
+        if self.drag_offset is not None:
+            self.move(event.globalPosition().toPoint() - self.drag_offset)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.drag_offset = None
+
+    # ── 끄기 메뉴 (오른쪽 클릭) ──
+    def contextMenuEvent(self, event):
+        menu = QMenu(self)
+        menu.addAction("끄기", QApplication.quit)
+        menu.exec(event.globalPos())
 
 
 def main():
